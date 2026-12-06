@@ -178,7 +178,10 @@ int main() {
 			CHECK(c32::Crc32c(~state).update(p, n).value() == ~expected);
 		};
 		for (int round = 0; round < 3000; ++round) {
-			check_hardware(static_cast<std::uint32_t>(rng()), rng() % 16, rng() % 4097);
+			const auto state = static_cast<std::uint32_t>(rng());
+			const auto offset = rng() % 16;
+			const auto n = rng() % 4097;
+			check_hardware(state, offset, n);
 		}
 		// Whole strides of each tier alone (every sum of strides below includes a, b or c of zero), then all three.
 		const std::size_t large = 3 * c32::detail::lane_large, middle = 3 * c32::detail::lane_middle, least = 3 * c32::detail::lane_small;
