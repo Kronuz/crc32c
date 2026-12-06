@@ -41,8 +41,14 @@
 #elif defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))
 #include <arm_acle.h>
 #define CRC32C_ARM 1
-#if defined(__linux__) && !defined(__ARM_FEATURE_CRC32)
+#if (defined(__linux__) || defined(__FreeBSD__)) && !defined(__ARM_FEATURE_CRC32)
 #include <sys/auxv.h>
+#if defined(__FreeBSD__)
+#include <machine/elf.h>
+#endif
+#ifndef HWCAP_CRC32
+#define HWCAP_CRC32 (1 << 7)
+#endif
 #endif
 #endif
 
@@ -193,6 +199,9 @@ inline bool cpu_has_hardware() noexcept {
 	return __builtin_cpu_supports("sse4.2");
 #elif CRC32C_ARM && defined(__linux__)
 	return (getauxval(AT_HWCAP) & HWCAP_CRC32) != 0;
+#elif CRC32C_ARM && defined(__FreeBSD__)
+	unsigned long hwcap = 0;
+	return elf_aux_info(AT_HWCAP, &hwcap, sizeof(hwcap)) == 0 && (hwcap & HWCAP_CRC32) != 0;
 #else
 	return false;
 #endif
@@ -209,7 +218,7 @@ __attribute__((noinline)) inline bool ask_hardware() noexcept {
 inline bool hardware_available() noexcept {
 #if CRC32C_ARM && (defined(__ARM_FEATURE_CRC32) || defined(__APPLE__))
 	return true;
-#elif CRC32C_X86 || (CRC32C_ARM && defined(__linux__))
+#elif CRC32C_X86 || (CRC32C_ARM && (defined(__linux__) || defined(__FreeBSD__)))
 	std::uint8_t state = hardware_state.load(std::memory_order_relaxed);
 	return state ? state == 2 : ask_hardware();
 #else
